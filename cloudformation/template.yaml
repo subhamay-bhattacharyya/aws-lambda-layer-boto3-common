@@ -26,6 +26,12 @@ Parameters:
       - devl
       - stag
       - prod
+  CiSuffix:
+    Type: String
+    Default: ""
+    AllowedPattern: "^[a-z0-9-]*$"
+    ConstraintDescription: "CI suffix must be lowercase letters, numbers, and hyphens only, or empty"
+    Description: "Optional CI suffix supplied by the CI deploy workflow; empty outside CI"
 
 Resources:
   Boto3CommonLayer:
@@ -64,6 +70,7 @@ Resources:
         SSMParamName: !Join ["_", !Split ["-", !Ref LayerName]]
         SSMParamValue: !Ref Boto3CommonLayer
         SSMParamDescription: !Sub "Layer version ARN of ${LayerName} (${Environment}, ${AWS::Region})"
+        CiSuffix: !Ref CiSuffix
 
 Outputs:
   LayerArn:
