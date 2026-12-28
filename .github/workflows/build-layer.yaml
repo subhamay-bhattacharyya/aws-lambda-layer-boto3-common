@@ -81,7 +81,6 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: ${{ needs.config.outputs.python_version }}
-          cache: pip
 
       - name: Validate inputs
         run: |
