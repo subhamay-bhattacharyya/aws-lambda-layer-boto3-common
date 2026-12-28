@@ -94,7 +94,7 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf build && mkdir -p build/python
-          python -m pip install -r requirements.txt --target build/python \
+          python -m pip install -r src/requirements.txt --target build/python \
             --platform manylinux2014_x86_64 --implementation cp --python-version 3.12 \
             --only-binary=:all: --upgrade
           cp -R src/structured_logging build/python/structured_logging
