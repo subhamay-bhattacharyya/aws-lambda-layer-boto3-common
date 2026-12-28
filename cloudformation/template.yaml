@@ -19,7 +19,7 @@ Parameters:
     ConstraintDescription: "S3 bucket name must be 3-63 characters, start and end with lowercase letter or number, and can contain hyphens and dots"
   ArtifactKey:
     Type: String
-    Default: "aws-lambda-layer-structured-logging/layer.zip"
+    Default: "aws-lambda-layer-boto3-common/layer.zip"
   ArtifactObjectVersion:
     Type: String
     Default: ""
