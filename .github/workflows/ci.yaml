@@ -70,7 +70,7 @@ jobs:
     env:
       ZIP_FILE: layer.zip
       S3_BUCKET: ${{ vars.CFN_TEMPLATE_S3_BUCKET_NAME }}
-      S3_KEY: ${{ github.repository }}/layer.zip
+      S3_KEY: ${{ github.event.repository.name }}/layer.zip
     steps:
       - uses: actions/checkout@v7
 
