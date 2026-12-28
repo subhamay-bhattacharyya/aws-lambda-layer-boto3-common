@@ -2,15 +2,30 @@ AWSTemplateFormatVersion: "2010-09-09"
 Description: Common boto3 Lambda layer
 
 Parameters:
+  NestedStacksS3BucketName:
+    Type: String
+    Default: "subhamay-cfn-templates-bucket-270453428528-us-east-1"
+    Description: "S3 bucket name where the nested CloudFormation template is stored"
+    MinLength: 3
+    MaxLength: 63
+    AllowedPattern: "^[a-z0-9][a-z0-9.-]*[a-z0-9]$"
+    ConstraintDescription: "S3 bucket name must be 3-63 characters, start and end with lowercase letter or number, and can contain hyphens and dots"
   ArtifactBucket:
     Type: String
     Default: subhamay-cfn-templates-bucket-270453428528-us-east-1
   ArtifactKey:
     Type: String
-    Default: boto3-common-py312/boto3-common-py312.zip
+    Default: aws-lambda-layer-boto3-common/layer.zip
   LayerName:
     Type: String
     Default: boto3-common-py312
+  Environment:
+    Type: String
+    Default: devl
+    AllowedValues:
+      - devl
+      - stag
+      - prod
 
 Resources:
   Boto3CommonLayer:
@@ -21,7 +36,7 @@ Resources:
         must:
           - "The S3 artifact at ArtifactBucket/ArtifactKey must be a zip built for python3.12 on x86_64, with the packages under python/ so Lambda can import them"
     Properties:
-      LayerName: !Ref LayerName
+      LayerName: !Sub "${LayerName}-${Environment}-${AWS::Region}"
       Description: boto3, botocore and common helpers
       CompatibleRuntimes:
         - python3.12
@@ -30,6 +45,25 @@ Resources:
       Content:
         S3Bucket: !Ref ArtifactBucket
         S3Key: !Ref ArtifactKey
+
+  LayerArnParameter:
+    Type: AWS::CloudFormation::Stack
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Publishes the Boto3CommonLayer version ARN to SSM Parameter Store under /shared/<LayerName with hyphens replaced by underscores> so other stacks and tools can look up the layer ARN without importing this stack's outputs"
+        must:
+          - "SsmTemplateURL must point to an S3 copy of the nested SSM parameter template; CloudFormation nested stacks cannot use GitHub URLs"
+          - "The derived SSM parameter name must be unique within the AWS account and region"
+    Properties:
+      TemplateURL: !Sub "https://${NestedStacksS3BucketName}.s3.us-east-1.amazonaws.com/templates/cfn-nested-aws-ssm-parameter.yaml"
+      Parameters:
+        ProjectName: shared
+        Environment: !Ref Environment
+        SSMParamName: !Join ["_", !Split ["-", !Ref LayerName]]
+        SSMParamValue: !Ref Boto3CommonLayer
+        SSMParamDescription: !Sub "Layer version ARN of ${LayerName} (${Environment}, ${AWS::Region})"
 
 Outputs:
   LayerArn:

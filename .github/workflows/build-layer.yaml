@@ -1,6 +1,6 @@
 name: Build Boto3 Layer
 
-run-name: Build Boto3 Layer to s3://${{ inputs.s3-bucket }}/${{ inputs.s3-key }} by ${{ github.actor }}
+run-name: Build Boto3 Layer to s3://${{ vars.CFN_TEMPLATE_S3_BUCKET_NAME }}/${{ github.event.repository.name }} by ${{ github.actor }}
 
 on:
   workflow_dispatch:
@@ -9,23 +9,6 @@ on:
         description: "The environment to deploy into"
         required: true
         type: environment
-      s3-bucket:
-        description: "S3 bucket to upload the layer zip to"
-        required: true
-        type: string
-      s3-key:
-        description: "S3 object key for the layer zip, for example boto3-common-py312/boto3-common-py312.zip"
-        required: true
-        type: string
-      kms-key:
-        description: "KMS key ID, alias or ARN used to encrypt the uploaded object (leave empty for the bucket default)"
-        required: false
-        default: "alias/SB-KMS"
-        type: string
-      aws_region:
-        description: "AWS region of the table"
-        required: true
-        default: "us-east-1"
 
 permissions:
   contents: read
@@ -76,10 +59,10 @@ jobs:
     env:
       LAYER_SRC: layer/src
       BUILD_DIR: build
-      ZIP_FILE: boto3-common-py312.zip
-      S3_BUCKET: ${{ inputs.s3-bucket }}
-      S3_KEY: ${{ inputs.s3-key }}
-      KMS_KEY: ${{ inputs.kms-key }}
+      ZIP_FILE: layer.zip
+      S3_BUCKET: ${{ vars.CFN_TEMPLATE_S3_BUCKET_NAME }}
+      S3_KEY: ${{ github.event.repository.name }}
+      KMS_KEY: ${{ vars.S3_KMS_KEY_ALIAS }}
       AWS_REGION: ${{ vars.AWS_REGION }}
       ROLE_TO_ASSUME: ${{ needs.config.outputs.role_to_assume }}
       ROLE_SESSION_NAME: ${{ needs.config.outputs.role_session_name }}
@@ -89,7 +72,7 @@ jobs:
         with:
           role-to-assume: ${{ needs.config.outputs.role_to_assume }}
           role-session-name: ${{ needs.config.outputs.role_session_name }}
-          aws-region: ${{ inputs.aws_region }}
+          aws-region: ${{ vars.AWS_REGION }}
 
       - name: Check out repository
         uses: actions/checkout@v7.0.1
@@ -108,12 +91,12 @@ jobs:
             exit 1
           fi
           if [[ -z "$S3_KEY" || "$S3_KEY" == /* ]]; then
-            echo "::error::s3-key must be non-empty and must not start with /"
+            echo "::error::S3_KEY must be non-empty and must not start with /"
             exit 1
           fi
           if [[ -n "$KMS_KEY" ]]; then
             if ! [[ "$KMS_KEY" =~ ^(alias/[a-zA-Z0-9/_-]+|arn:aws:kms:[a-z0-9-]+:[0-9]{12}:(key|alias)/[a-zA-Z0-9/_-]+|[a-f0-9-]{36})$ ]]; then
-              echo "::error::kms-key must be a key ID, alias/<name>, or a KMS ARN"
+              echo "::error::S3_KMS_KEY_ALIAS must be a key ID, alias/<name>, or a KMS ARN"
               exit 1
             fi
           fi
