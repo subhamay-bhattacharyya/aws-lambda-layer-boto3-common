@@ -1,6 +1,6 @@
 name: Build Boto3 Layer
 
-run-name: Build Boto3 Layer to s3://${{ vars.CFN_TEMPLATE_S3_BUCKET_NAME }}/${{ github.event.repository.name }} by ${{ github.actor }}
+run-name: Build Boto3 Layer by ${{ github.actor }}
 
 on:
   workflow_dispatch:
