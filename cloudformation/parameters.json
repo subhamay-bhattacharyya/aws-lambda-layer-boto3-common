@@ -1,7 +1,7 @@
 {
-  "ArtifactBucket": "subhamay-cfn-templates-bucket-269235677084-us-east-1",
-  "ArtifactKey": "aws-lambda-layer-boto3-common/layer.zip",
+  "ArtifactBucket": "subhamay-cfn-templates-bucket-270453428528-us-east-1",
+  "ArtifactKey": "aws-lambda-layer-structured-logging/layer.zip",
   "CiSuffix": "",
   "Environment": "devl",
-  "LayerName": "boto3-common-py312"
+  "LayerName": "boto3-common-library"
 }
