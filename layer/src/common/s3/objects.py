@@ -2,7 +2,7 @@
 
 from typing import Union
 
-from common.clients import get_s3_client
+from common.core.clients import get_s3_client
 
 
 def put_object(

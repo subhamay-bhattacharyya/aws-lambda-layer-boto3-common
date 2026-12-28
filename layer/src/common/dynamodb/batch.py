@@ -7,7 +7,7 @@ from typing import Any
 
 from boto3.dynamodb.types import TypeSerializer
 
-from common.clients import get_dynamodb_resource
+from common.core.clients import get_dynamodb_resource
 
 MAX_BATCH_SIZE = 25  # DynamoDB limit per BatchWriteItem call
 MAX_ATTEMPTS = 8

@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from common.clients import get_sqs_client
+from common.core.clients import get_sqs_client
 
 
 def send_message(queue_url: str, body: str, delay_seconds: int = 0) -> str:

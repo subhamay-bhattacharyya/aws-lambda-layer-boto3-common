@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from common.clients import get_dynamodb_resource
+from common.core.clients import get_dynamodb_resource
 
 
 def _table(table_name: str):
