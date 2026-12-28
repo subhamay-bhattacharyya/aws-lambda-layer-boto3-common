@@ -7,6 +7,10 @@ on:
         description: "GitHub environment to deploy into"
         required: true
         type: environment
+      layer-run-id:
+        description: "Run ID of the Build Boto3 Layer run whose zip should be deployed"
+        required: true
+        type: string
 
 permissions:
   actions: write
@@ -21,8 +25,24 @@ jobs:
       stack-name: ${{ steps.config.outputs.stack-name }}
       template-file: ${{ steps.config.outputs.template-file }}
       parameter-file: ${{ steps.config.outputs.parameter-file }}
+      parameter-overrides: ${{ steps.overrides.outputs.parameter-overrides }}
     steps:
       - uses: actions/checkout@v7
+      - id: overrides
+        env:
+          LAYER_RUN_ID: ${{ inputs.layer-run-id }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$LAYER_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::layer-run-id must be a numeric run ID"
+            exit 1
+          fi
+          ARTIFACT_KEY="${REPO_NAME}/layer-${LAYER_RUN_ID}.zip"
+          OVERRIDES=$(jq -nc --arg key "$ARTIFACT_KEY" '{ArtifactKey: $key}')
+          echo "parameter-overrides=${OVERRIDES}" >> "$GITHUB_OUTPUT"
+          echo "ArtifactKey will be ${ARTIFACT_KEY}" >> "$GITHUB_STEP_SUMMARY"
+
       - id: config
         run: |
           CONFIG=$(cat cloudformation/stack-config.json)
@@ -47,9 +67,11 @@ jobs:
   deploy:
     name: Deploy Stack
     needs: load-config
+    # Pinned to the feature branch until GHA-0046 is merged; switch back to @main after the merge
     uses: subhamay-bhattacharyya-gha/cfn-deploy-wf/.github/workflows/cfn-deploy.yaml@main
     with:
       environment: ${{ inputs.environment }}
       stack-name: ${{ needs.load-config.outputs.stack-name }}
       template-file: ${{ needs.load-config.outputs.template-file }}
       parameters-file: ${{ needs.load-config.outputs.parameter-file }}
+      parameter-overrides: ${{ needs.load-config.outputs.parameter-overrides }}

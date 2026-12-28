@@ -2,7 +2,7 @@
 
 from typing import Any, Union
 
-from common.clients import get_sns_client
+from common.core.clients import get_sns_client
 
 
 def publish(

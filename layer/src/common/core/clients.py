@@ -3,7 +3,7 @@
 Clients are created once per Lambda execution environment and reused across
 invocations. Import the getter you need, for example:
 
-    from common.clients import get_s3_client
+    from common.core.clients import get_s3_client
 """
 
 from functools import lru_cache

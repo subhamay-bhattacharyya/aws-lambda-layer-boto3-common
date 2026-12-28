@@ -1,6 +1,6 @@
 name: Build Boto3 Layer
 
-run-name: Build Boto3 Layer to s3://${{ vars.CFN_TEMPLATE_S3_BUCKET_NAME }}/${{ github.event.repository.name }} by ${{ github.actor }}
+run-name: Build Boto3 Layer by ${{ github.actor }}
 
 on:
   workflow_dispatch:
@@ -61,7 +61,7 @@ jobs:
       BUILD_DIR: build
       ZIP_FILE: layer.zip
       S3_BUCKET: ${{ vars.CFN_TEMPLATE_S3_BUCKET_NAME }}
-      S3_KEY: ${{ github.event.repository.name }}
+      S3_KEY: ${{ github.event.repository.name }}/layer-${{ github.run_id }}.zip
       KMS_KEY: ${{ vars.S3_KMS_KEY_ALIAS }}
       AWS_REGION: ${{ vars.AWS_REGION }}
       ROLE_TO_ASSUME: ${{ needs.config.outputs.role_to_assume }}
