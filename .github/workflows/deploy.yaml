@@ -38,7 +38,7 @@ jobs:
             echo "::error::layer-run-id must be a numeric run ID"
             exit 1
           fi
-          ARTIFACT_KEY="${REPO_NAME}/layer.zip-${LAYER_RUN_ID}"
+          ARTIFACT_KEY="${REPO_NAME}/layer-${LAYER_RUN_ID}.zip"
           OVERRIDES=$(jq -nc --arg key "$ARTIFACT_KEY" '{ArtifactKey: $key}')
           echo "parameter-overrides=${OVERRIDES}" >> "$GITHUB_OUTPUT"
           echo "ArtifactKey will be ${ARTIFACT_KEY}" >> "$GITHUB_STEP_SUMMARY"
