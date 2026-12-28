@@ -1,47 +1,5 @@
-AWSTemplateFormatVersion: '2010-09-09'
-
-Description: 'Root CloudFormation template that invokes a nested S3 bucket stack'
-
-Metadata:
-  AWS::CloudFormation::Interface:
-    ParameterGroups:
-      - Label:
-          default: "Nested Stack Configuration"
-        Parameters:
-          - NestedStacksS3BucketName
-      - Label:
-          default: "Common Bucket Configuration"
-        Parameters:
-          - ProjectName
-          - Environment
-      - Label:
-          default: "Bucket Configuration"
-        Parameters:
-          - BucketBaseName
-      - Label:
-          default: "Encryption Configuration"
-        Parameters:
-          - KmsKey
-          - EnableBucketKey
-      - Label:
-          default: "Advanced Configuration"
-        Parameters:
-          - CiSuffix
-    ParameterLabels:
-      NestedStacksS3BucketName:
-        default: "S3 Bucket Name"
-      ProjectName:
-        default: "Project Name"
-      BucketBaseName:
-        default: "Bucket Base Name"
-      Environment:
-        default: "Environment"
-      CiSuffix:
-        default: "CI Suffix"
-      KmsKey:
-        default: "KMS Key (ARN / Alias)"
-      EnableBucketKey:
-        default: "Enable S3 Bucket Key"
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Common boto3 Lambda layer
 
 Parameters:
   NestedStacksS3BucketName:
@@ -52,86 +10,78 @@ Parameters:
     MaxLength: 63
     AllowedPattern: "^[a-z0-9][a-z0-9.-]*[a-z0-9]$"
     ConstraintDescription: "S3 bucket name must be 3-63 characters, start and end with lowercase letter or number, and can contain hyphens and dots"
-
-  ProjectName:
+  ArtifactBucket:
     Type: String
-    Default: "ztc-etl"
-    Description: "Project name to use as a bucket prefix"
-    MinLength: 1
-    MaxLength: 20
-    AllowedPattern: "^[a-z0-9-]+$"
-    ConstraintDescription: "Project name must be lowercase letters, numbers, and hyphens only"
-
-  BucketBaseName:
+    Default: "subhamay-cfn-templates-bucket-269235677084-us-east-1"
+    MinLength: 3
+    MaxLength: 63
+    AllowedPattern: "^[a-z0-9][a-z0-9.-]*[a-z0-9]$"
+    ConstraintDescription: "S3 bucket name must be 3-63 characters, start and end with lowercase letter or number, and can contain hyphens and dots"
+  ArtifactKey:
     Type: String
-    Default: "csv-raw-data"
-    MinLength: 1
-    MaxLength: 20
-    AllowedPattern: "^[a-z0-9.-]+$"
-    ConstraintDescription: "Bucket base name must be 1-20 characters and can only contain lowercase letters, numbers, hyphens, and dots"
-    Description: Base name for the S3 bucket (account ID, environment, and region will be appended)
-
-  KmsKey:
+    Default: "aws-lambda-layer-boto3-common/layer.zip"
+  LayerName:
     Type: String
-    Default: ""
-    AllowedPattern: "^(alias/[a-zA-Z0-9_-]+|arn:aws:kms:[a-z0-9-]+:[0-9]+:key/[a-zA-Z0-9-]+|[a-zA-Z0-9_-]+)?$"
-    ConstraintDescription: "KMS Key can be a key name (e.g., my-key, auto-converted to alias/my-key), a KMS key alias (e.g., alias/my-key), or a full KMS key ARN (e.g., arn:aws:kms:region:account:key/key-id), or leave empty for no KMS encryption"
-    Description: "Optional KMS Key for S3 bucket encryption. Accepts: key name (my-key), alias (alias/my-key), or ARN (arn:aws:kms:region:account:key/key-id). Plain key names are auto-converted to aliases."
-
-  EnableBucketKey:
-    Type: String
-    Default: "false"
-    AllowedValues:
-      - "true"
-      - "false"
-    Description: "Enable S3 Bucket Key for KMS encryption cost optimization (only applicable when KmsKey is provided)"
-
+    Default: "boto3-common-py312"
   Environment:
     Type: String
     Default: devl
-    Description: "Deployment environment for the S3 bucket"
-
+    AllowedValues:
+      - devl
+      - stag
+      - prod
   CiSuffix:
     Type: String
     Default: ""
-    Description: "Optional CI suffix to append to the bucket name"
+    AllowedPattern: "^[a-z0-9-]*$"
+    ConstraintDescription: "CI suffix must be lowercase letters, numbers, and hyphens only, or empty"
+    Description: "Optional CI suffix supplied by the CI deploy workflow; empty outside CI"
+
+Conditions:
+  HasCiSuffix: !Not [!Equals [!Ref CiSuffix, ""]]
 
 Resources:
-  S3BucketNestedStack:
+  Boto3CommonLayer:
+    Type: AWS::Lambda::LayerVersion
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Shares one packaged copy of boto3, botocore and common helpers across Python 3.12 x86_64 Lambda functions instead of bundling them into each function"
+        must:
+          - "The S3 artifact at ArtifactBucket/ArtifactKey must be a zip built for python3.12 on x86_64, with the packages under python/ so Lambda can import them"
+    Properties:
+      LayerName: !If
+        - HasCiSuffix
+        - !Sub "${LayerName}-${Environment}-${AWS::Region}-${CiSuffix}"
+        - !Sub "${LayerName}-${Environment}-${AWS::Region}"
+      Description: boto3, botocore and common helpers
+      CompatibleRuntimes:
+        - python3.12
+      CompatibleArchitectures:
+        - x86_64
+      Content:
+        S3Bucket: !Ref ArtifactBucket
+        S3Key: !Ref ArtifactKey
+
+  LayerArnParameter:
     Type: AWS::CloudFormation::Stack
     DeletionPolicy: Delete
     UpdateReplacePolicy: Delete
     Metadata:
       com.aws.cloudformation.Context:
-        why: "Invokes the nested S3 bucket CloudFormation template to create a versioned, encrypted S3 bucket with public access blocking and optional logging/website configuration"
+        why: "Publishes the Boto3CommonLayer version ARN to SSM Parameter Store under /shared/<LayerName with hyphens replaced by underscores> so other stacks and tools can look up the layer ARN without importing this stack's outputs"
         must:
-          - "Nested template must be accessible at the specified S3 location"
-          - "IAM principal must have s3:GetObject permission on the template S3 bucket"
-          - "CloudFormation service must have permission to assume the required IAM role for S3 and KMS operations"
+          - "SsmTemplateURL must point to an S3 copy of the nested SSM parameter template; CloudFormation nested stacks cannot use GitHub URLs"
+          - "The derived SSM parameter name must be unique within the AWS account and region"
     Properties:
-      TemplateURL: !Sub https://${NestedStacksS3BucketName}.s3.us-east-1.amazonaws.com/cfn-nested-aws-s3-bucket/template.yaml
+      TemplateURL: !Sub "https://${NestedStacksS3BucketName}.s3.us-east-1.amazonaws.com/cfn-nested-aws-ssm-parameter/template.yaml"
       Parameters:
-        ProjectName: !Ref ProjectName
-        BucketBaseName: !Ref BucketBaseName
-        KmsKey: !Ref KmsKey
-        EnableBucketKey: !Ref EnableBucketKey
+        ProjectName: shared
         Environment: !Ref Environment
+        SSMParamName: !Join ["_", !Split ["-", !Ref LayerName]]
+        SSMParamValue: !Ref Boto3CommonLayer
+        SSMParamDescription: !Sub "Layer version ARN of ${LayerName} (${Environment}, ${AWS::Region})"
         CiSuffix: !Ref CiSuffix
-      Tags:
-        - Key: ManagedBy
-          Value: RootStack
-        - Key: NestedStackPurpose
-          Value: S3BucketCreation
 
 Outputs:
-  NestedStackId:
-    Description: "ID of the nested stack"
-    Value: !Ref S3BucketNestedStack
-
-  S3BucketName:
-    Description: "Name of the S3 bucket created by the nested stack"
-    Value: !GetAtt S3BucketNestedStack.Outputs.S3BucketName
-
-  S3BucketArn:
-    Description: "ARN of the S3 bucket created by the nested stack"
-    Value: !GetAtt S3BucketNestedStack.Outputs.S3BucketArn
+  LayerArn:
+    Value: !Ref Boto3CommonLayer

@@ -1,7 +1,7 @@
 {
+  "ArtifactBucket": "subhamay-cfn-templates-bucket-269235677084-us-east-1",
+  "ArtifactKey": "aws-lambda-layer-boto3-common/layer.zip",
+  "CiSuffix": "",
   "Environment": "devl",
-  "KmsKey": "SB-KMS",
-  "ProjectName": "cfn-nstd",
-  "BucketBaseName": "s3-nested-stack",
-  "CiSuffix": ""
+  "LayerName": "boto3-common-py312"
 }

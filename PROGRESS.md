@@ -2,10 +2,11 @@
 
 ## Completed ✅
 
-- [x] AWS
-- [x] Amazon
 
 ## Pending 🏗️
 
-- [ ] Amazon
-- [ ] AWS
+- [ ] S3
+- [ ] DynamoDB
+- [ ] SNS
+- [ ] SQS
+- [ ] SES

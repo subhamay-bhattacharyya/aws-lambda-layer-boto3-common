@@ -3,6 +3,12 @@
 # Ignore Python cache files
 __pycache__/
 
+# Ignore virtual environment directories
+.venv/
+
+# Ignore build directories
+build/
+
 # Node.js
 node_modules/
 npm-debug.log*
@@ -36,6 +42,9 @@ test-results/
 # GitHub Actions
 dist/
 *.tgz
+
+# Ignore AWS Lambda layer zip files
+layer.zip
 
 # Misc
 # .env
