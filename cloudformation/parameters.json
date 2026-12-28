@@ -1,7 +1,4 @@
 {
-  "Environment": "devl",
-  "KmsKey": "SB-KMS",
-  "ProjectName": "cfn-nstd",
-  "BucketBaseName": "s3-nested-stack",
-  "CiSuffix": ""
+  "ArtifactBucket": "subhamay-cfn-templates-bucket-270453428528-us-east-1",
+  "ArtifactKey": "boto3-common-py312/boto3-common-py312.zip"
 }
