@@ -3,6 +3,12 @@
 # Ignore Python cache files
 __pycache__/
 
+# Ignore virtual environment directories
+.venv/
+
+# Ignore build directories
+build/
+
 # Node.js
 node_modules/
 npm-debug.log*
