@@ -43,6 +43,9 @@ test-results/
 dist/
 *.tgz
 
+# Ignore AWS Lambda layer zip files
+layer.zip
+
 # Misc
 # .env
 # .env.local
