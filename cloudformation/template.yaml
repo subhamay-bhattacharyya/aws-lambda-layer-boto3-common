@@ -12,17 +12,17 @@ Parameters:
     ConstraintDescription: "S3 bucket name must be 3-63 characters, start and end with lowercase letter or number, and can contain hyphens and dots"
   ArtifactBucket:
     Type: String
-    Default: subhamay-cfn-templates-bucket-269235677084-us-east-1
+    Default: "subhamay-cfn-templates-bucket-269235677084-us-east-1"
     MinLength: 3
     MaxLength: 63
     AllowedPattern: "^[a-z0-9][a-z0-9.-]*[a-z0-9]$"
     ConstraintDescription: "S3 bucket name must be 3-63 characters, start and end with lowercase letter or number, and can contain hyphens and dots"
   ArtifactKey:
     Type: String
-    Default: aws-lambda-layer-boto3-common/layer.zip
+    Default: "aws-lambda-layer-boto3-common/layer.zip"
   LayerName:
     Type: String
-    Default: boto3-common-py312
+    Default: "boto3-common-py312"
   Environment:
     Type: String
     Default: devl
