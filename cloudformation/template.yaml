@@ -37,6 +37,9 @@ Parameters:
     ConstraintDescription: "CI suffix must be lowercase letters, numbers, and hyphens only, or empty"
     Description: "Optional CI suffix supplied by the CI deploy workflow; empty outside CI"
 
+Conditions:
+  HasCiSuffix: !Not [!Equals [!Ref CiSuffix, ""]]
+
 Resources:
   Boto3CommonLayer:
     Type: AWS::Lambda::LayerVersion
@@ -46,7 +49,10 @@ Resources:
         must:
           - "The S3 artifact at ArtifactBucket/ArtifactKey must be a zip built for python3.12 on x86_64, with the packages under python/ so Lambda can import them"
     Properties:
-      LayerName: !Sub "${LayerName}-${Environment}-${AWS::Region}"
+      LayerName: !If
+        - HasCiSuffix
+        - !Sub "${LayerName}-${Environment}-${AWS::Region}-${CiSuffix}"
+        - !Sub "${LayerName}-${Environment}-${AWS::Region}"
       Description: boto3, botocore and common helpers
       CompatibleRuntimes:
         - python3.12
