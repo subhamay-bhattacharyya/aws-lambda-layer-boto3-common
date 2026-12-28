@@ -1,5 +1,5 @@
 name: CI Build Workflow
-description: CI Build Workflow for Boto3 Common Library Lambda Layer run by {{ github.actor }}
+description: CI Build Workflow run by {{ github.actor }}
 
 on:
   workflow_dispatch:
@@ -70,7 +70,7 @@ jobs:
     env:
       ZIP_FILE: layer.zip
       S3_BUCKET: ${{ vars.CFN_TEMPLATE_S3_BUCKET_NAME }}
-      S3_KEY: aws-lambda-layer-structured-logging/layer.zip
+      S3_KEY: ${{ github.repository }}/layer.zip
     steps:
       - uses: actions/checkout@v7
 
