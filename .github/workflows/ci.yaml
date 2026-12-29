@@ -147,7 +147,7 @@ jobs:
     name: CI Build
     needs: [load-config, publish-layer]
     # Pinned to the feature branch until the parameter-overrides input is merged; switch back to @main after the merge
-    uses: subhamay-bhattacharyya-gha/cfn-ci-build-reusable-wf/.github/workflows/ci.yaml@feature/GHA-0021-add-parameter-overrides-i
+    uses: subhamay-bhattacharyya-gha/cfn-ci-build-reusable-wf/.github/workflows/ci.yaml@main
     with:
       environment: ci
       stack-name: ${{ needs.load-config.outputs.stack-name }}
