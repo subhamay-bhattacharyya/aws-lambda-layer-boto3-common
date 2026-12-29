@@ -64,6 +64,8 @@ jobs:
     name: Test, build and upload layer
     runs-on: ubuntu-26.04
     environment: ci
+    outputs:
+      parameter-overrides: ${{ steps.upload.outputs.parameter-overrides }}
     defaults:
       run:
         working-directory: layer
@@ -104,6 +106,7 @@ jobs:
           unzip -l "$ZIP_FILE" | grep -q 'python/aws_lambda_powertools/__init__.py'
 
       - name: Upload layer zip to S3
+        id: upload
         run: |
           set -euo pipefail
           if [[ -z "$S3_BUCKET" ]]; then
@@ -122,6 +125,14 @@ jobs:
             exit 1
           fi
 
+          # Overrides passed to the CI stack so it deploys this exact zip version
+          OVERRIDES=$(jq -nc \
+            --arg bucket "$S3_BUCKET" \
+            --arg key "$S3_KEY" \
+            --arg version "$VERSION_ID" \
+            '{ArtifactBucket: $bucket, ArtifactKey: $key, ArtifactObjectVersion: $version}')
+          echo "parameter-overrides=${OVERRIDES}" >> "$GITHUB_OUTPUT"
+
           {
             echo "## Layer Uploaded"
             echo ""
@@ -135,12 +146,14 @@ jobs:
   ci-build:
     name: CI Build
     needs: [load-config, publish-layer]
-    uses: subhamay-bhattacharyya-gha/cfn-ci-build-reusable-wf/.github/workflows/ci.yaml@main
+    # Pinned to the feature branch until the parameter-overrides input is merged; switch back to @main after the merge
+    uses: subhamay-bhattacharyya-gha/cfn-ci-build-reusable-wf/.github/workflows/ci.yaml@feature/GHA-0021-add-parameter-overrides-i
     with:
       environment: ci
       stack-name: ${{ needs.load-config.outputs.stack-name }}
       template-file: ${{ needs.load-config.outputs.template-file }}
       parameters-file: ${{ needs.load-config.outputs.parameter-file }}
+      parameter-overrides: ${{ needs.publish-layer.outputs.parameter-overrides }}
 
   # ============================================================================
   # Generate Change Log
