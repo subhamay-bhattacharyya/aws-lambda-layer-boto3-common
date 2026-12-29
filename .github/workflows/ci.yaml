@@ -110,7 +110,18 @@ jobs:
             echo "::error::CFN_TEMPLATE_S3_BUCKET_NAME is not set in the ci environment"
             exit 1
           fi
-          aws s3 cp "$ZIP_FILE" "s3://$S3_BUCKET/$S3_KEY"
+          VERSION_ID=$(aws s3api put-object \
+            --bucket "$S3_BUCKET" \
+            --key "$S3_KEY" \
+            --body "$ZIP_FILE" \
+            --query VersionId --output text)
+
+          # Unversioned buckets return no VersionId (printed as "None")
+          if [[ -z "$VERSION_ID" || "$VERSION_ID" == "None" || "$VERSION_ID" == "null" ]]; then
+            echo "::error::S3 returned no object version ID; enable versioning on $S3_BUCKET"
+            exit 1
+          fi
+
           {
             echo "## Layer Uploaded"
             echo ""
@@ -118,6 +129,7 @@ jobs:
             echo "|----------|-------|"
             echo "| Bucket | \`$S3_BUCKET\` |"
             echo "| Key | \`$S3_KEY\` |"
+            echo "| Version ID | \`$VERSION_ID\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   ci-build:
