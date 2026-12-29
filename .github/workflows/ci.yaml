@@ -99,9 +99,11 @@ jobs:
           python -m pip install -r src/requirements.txt --target build/python \
             --platform manylinux2014_x86_64 --implementation cp --python-version 3.12 \
             --only-binary=:all: --upgrade
+          cp -R src/common build/python/common
           cp -R src/structured_logging build/python/structured_logging
           find build -name '__pycache__' -type d -prune -exec rm -rf {} +
           (cd build && zip -qr "../$ZIP_FILE" python)
+          unzip -l "$ZIP_FILE" | grep -q 'python/common/__init__.py'
           unzip -l "$ZIP_FILE" | grep -q 'python/structured_logging/__init__.py'
           unzip -l "$ZIP_FILE" | grep -q 'python/aws_lambda_powertools/__init__.py'
 
