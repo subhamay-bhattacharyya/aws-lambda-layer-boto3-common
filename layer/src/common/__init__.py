@@ -10,4 +10,4 @@ Subpackages are not imported here, so importing "common" alone does not load bot
 
 __version__ = "0.1.0"
 
-__all__ = ["core", "dynamodb", "s3", "sns", "sqs"]
+__all__ = ["core", "dynamodb", "s3", "secretsmanager", "ses", "sns", "sqs", "ssm"]

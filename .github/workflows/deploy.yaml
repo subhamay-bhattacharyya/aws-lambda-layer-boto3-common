@@ -7,8 +7,8 @@ on:
         description: "GitHub environment to deploy into"
         required: true
         type: environment
-      layer-run-id:
-        description: "Run ID of the Build Boto3 Layer run whose zip should be deployed"
+      layer-object-version:
+        description: "S3 version ID of the layer zip, as printed in the Build Layer run summary"
         required: true
         type: string
 
@@ -21,6 +21,7 @@ jobs:
   load-config:
     name: Load Stack Configuration
     runs-on: ubuntu-26.04
+    environment: ${{ inputs.environment }}
     outputs:
       stack-name: ${{ steps.config.outputs.stack-name }}
       template-file: ${{ steps.config.outputs.template-file }}
@@ -28,20 +29,39 @@ jobs:
       parameter-overrides: ${{ steps.overrides.outputs.parameter-overrides }}
     steps:
       - uses: actions/checkout@v7
+
       - id: overrides
         env:
-          LAYER_RUN_ID: ${{ inputs.layer-run-id }}
+          OBJECT_VERSION: ${{ inputs.layer-object-version }}
           REPO_NAME: ${{ github.event.repository.name }}
+          S3_BUCKET: ${{ vars.CFN_TEMPLATE_S3_BUCKET_NAME }}
         run: |
           set -euo pipefail
-          if ! [[ "$LAYER_RUN_ID" =~ ^[0-9]+$ ]]; then
-            echo "::error::layer-run-id must be a numeric run ID"
+          if [[ -z "$S3_BUCKET" ]]; then
+            echo "::error::CFN_TEMPLATE_S3_BUCKET_NAME is not set in the ${{ inputs.environment }} environment"
             exit 1
           fi
-          ARTIFACT_KEY="${REPO_NAME}/layer-${LAYER_RUN_ID}.zip"
-          OVERRIDES=$(jq -nc --arg key "$ARTIFACT_KEY" '{ArtifactKey: $key}')
+          if ! [[ "$OBJECT_VERSION" =~ ^[^[:space:]]+$ ]]; then
+            echo "::error::layer-object-version must be the S3 version ID printed by the Build Layer run"
+            exit 1
+          fi
+
+          ARTIFACT_KEY="${REPO_NAME}/layer.zip"
+          OVERRIDES=$(jq -nc \
+            --arg bucket "$S3_BUCKET" \
+            --arg key "$ARTIFACT_KEY" \
+            --arg version "$OBJECT_VERSION" \
+            '{ArtifactBucket: $bucket, ArtifactKey: $key, ArtifactObjectVersion: $version}')
           echo "parameter-overrides=${OVERRIDES}" >> "$GITHUB_OUTPUT"
-          echo "ArtifactKey will be ${ARTIFACT_KEY}" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## Layer Artifact"
+            echo ""
+            echo "| Parameter | Value |"
+            echo "|-----------|-------|"
+            echo "| ArtifactBucket | \`${S3_BUCKET}\` |"
+            echo "| ArtifactKey | \`${ARTIFACT_KEY}\` |"
+            echo "| ArtifactObjectVersion | \`${OBJECT_VERSION}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - id: config
         run: |

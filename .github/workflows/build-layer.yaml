@@ -56,12 +56,14 @@ jobs:
     needs: config
     runs-on: ubuntu-26.04
     environment: ${{ inputs.environment }}   # optional: gate with environment protection rules
+    outputs:
+      layer-object-version: ${{ steps.upload.outputs.object-version }}
     env:
       LAYER_SRC: layer/src
       BUILD_DIR: build
       ZIP_FILE: layer.zip
       S3_BUCKET: ${{ vars.CFN_TEMPLATE_S3_BUCKET_NAME }}
-      S3_KEY: ${{ github.event.repository.name }}/layer-${{ github.run_id }}.zip
+      S3_KEY: ${{ github.event.repository.name }}/layer.zip
       KMS_KEY: ${{ vars.S3_KMS_KEY_ALIAS }}
       AWS_REGION: ${{ vars.AWS_REGION }}
       ROLE_TO_ASSUME: ${{ needs.config.outputs.role_to_assume }}
@@ -125,14 +127,27 @@ jobs:
           echo "Layer size: $(du -h "$ZIP_FILE" | cut -f1)"
 
       - name: Upload layer zip to S3
+        id: upload
         run: |
           set -euo pipefail
           if [[ -n "$KMS_KEY" ]]; then
-            ENCRYPTION=(--sse aws:kms --sse-kms-key-id "$KMS_KEY")
+            ENCRYPTION=(--server-side-encryption aws:kms --ssekms-key-id "$KMS_KEY")
           else
             ENCRYPTION=()
           fi
-          aws s3 cp "$ZIP_FILE" "s3://$S3_BUCKET/$S3_KEY" "${ENCRYPTION[@]}"
+          VERSION_ID=$(aws s3api put-object \
+            --bucket "$S3_BUCKET" \
+            --key "$S3_KEY" \
+            --body "$ZIP_FILE" \
+            "${ENCRYPTION[@]}" \
+            --query VersionId --output text)
+
+          # Unversioned buckets return no VersionId (printed as "None"), which the deploy workflow cannot use
+          if [[ -z "$VERSION_ID" || "$VERSION_ID" == "None" || "$VERSION_ID" == "null" ]]; then
+            echo "::error::S3 returned no object version ID; enable versioning on $S3_BUCKET"
+            exit 1
+          fi
+          echo "object-version=${VERSION_ID}" >> "$GITHUB_OUTPUT"
 
           {
             echo "## Layer Uploaded"
@@ -141,6 +156,7 @@ jobs:
             echo "|----------|-------|"
             echo "| Bucket | \`$S3_BUCKET\` |"
             echo "| Key | \`$S3_KEY\` |"
+            echo "| Version ID (use as layer-object-version) | \`$VERSION_ID\` |"
             echo "| KMS Key | \`${KMS_KEY:-bucket default}\` |"
             echo "| SHA-256 | \`$(sha256sum "$ZIP_FILE" | cut -d' ' -f1)\` |"
           } >> "$GITHUB_STEP_SUMMARY"

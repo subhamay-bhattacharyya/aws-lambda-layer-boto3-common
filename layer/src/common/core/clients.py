@@ -35,3 +35,21 @@ def get_sns_client():
 def get_sqs_client():
     """Return a cached boto3 SQS client for this execution environment."""
     return boto3.client("sqs", config=BOTO_CONFIG)
+
+
+@lru_cache(maxsize=None)
+def get_ses_client():
+    """Return a cached boto3 SES (v1) client for this execution environment."""
+    return boto3.client("ses", config=BOTO_CONFIG)
+
+
+@lru_cache(maxsize=None)
+def get_secretsmanager_client():
+    """Return a cached boto3 Secrets Manager client for this execution environment."""
+    return boto3.client("secretsmanager", config=BOTO_CONFIG)
+
+
+@lru_cache(maxsize=None)
+def get_ssm_client():
+    """Return a cached boto3 SSM (Parameter Store) client for this execution environment."""
+    return boto3.client("ssm", config=BOTO_CONFIG)

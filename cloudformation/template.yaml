@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: Common boto3 Lambda layer
+Description: Boto3 common and structured JSON logging Lambda layer built on AWS Lambda Powertools (Python 3.12, x86_64)
 
 Parameters:
   NestedStacksS3BucketName:
@@ -12,7 +12,7 @@ Parameters:
     ConstraintDescription: "S3 bucket name must be 3-63 characters, start and end with lowercase letter or number, and can contain hyphens and dots"
   ArtifactBucket:
     Type: String
-    Default: "subhamay-cfn-templates-bucket-269235677084-us-east-1"
+    Default: "subhamay-cfn-templates-bucket-270453428528-us-east-1"
     MinLength: 3
     MaxLength: 63
     AllowedPattern: "^[a-z0-9][a-z0-9.-]*[a-z0-9]$"
@@ -20,9 +20,13 @@ Parameters:
   ArtifactKey:
     Type: String
     Default: "aws-lambda-layer-boto3-common/layer.zip"
+  ArtifactObjectVersion:
+    Type: String
+    Default: ""
+    Description: "Optional S3 object version ID of the layer zip. Requires versioning on ArtifactBucket. Leave empty to use the current object."
   LayerName:
     Type: String
-    Default: "boto3-common-py312"
+    Default: "boto3-common-library"
   Environment:
     Type: String
     Default: devl
@@ -39,6 +43,7 @@ Parameters:
 
 Conditions:
   HasCiSuffix: !Not [!Equals [!Ref CiSuffix, ""]]
+  HasArtifactObjectVersion: !Not [!Equals [!Ref ArtifactObjectVersion, ""]]
 
 Resources:
   Boto3CommonLayer:
@@ -53,7 +58,7 @@ Resources:
         - HasCiSuffix
         - !Sub "${LayerName}-${Environment}-${AWS::Region}-${CiSuffix}"
         - !Sub "${LayerName}-${Environment}-${AWS::Region}"
-      Description: boto3, botocore and common helpers
+      Description: "Boto3 common and structured JSON logging layer: boto3, botocore, common helpers and AWS Lambda Powertools (Python 3.12, x86_64)"
       CompatibleRuntimes:
         - python3.12
       CompatibleArchitectures:
@@ -61,6 +66,10 @@ Resources:
       Content:
         S3Bucket: !Ref ArtifactBucket
         S3Key: !Ref ArtifactKey
+        S3ObjectVersion: !If
+          - HasArtifactObjectVersion
+          - !Ref ArtifactObjectVersion
+          - !Ref AWS::NoValue
 
   LayerArnParameter:
     Type: AWS::CloudFormation::Stack

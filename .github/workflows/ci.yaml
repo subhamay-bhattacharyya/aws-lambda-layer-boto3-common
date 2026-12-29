@@ -1,5 +1,5 @@
 name: CI Build Workflow
-description: CI Build Workflow for CloudFormation Stack run by {{ github.actor }}
+description: CI Build Workflow run by {{ github.actor }}
 
 on:
   workflow_dispatch:
@@ -10,11 +10,13 @@ on:
       - bug/**
     paths:
       - 'cloudformation/**'
+      - 'layer/**'
       - .github/workflows/ci.yaml
   pull_request:
     branches: [main]
     paths:
       - 'cloudformation/**'
+      - 'layer/**'
 
 permissions:
   actions: write
@@ -52,15 +54,106 @@ jobs:
             echo "| Parameter File | \`$PARAMETER_FILE\` |"
           } >> $GITHUB_STEP_SUMMARY
 
+  # ============================================================================
+  # Publish Layer Zip
+  # The stack template points at ArtifactBucket/ArtifactKey (see parameters.json),
+  # so the zip must exist in S3 before ci-build deploys the stack.
+  # ============================================================================
+
+  publish-layer:
+    name: Test, build and upload layer
+    runs-on: ubuntu-26.04
+    environment: ci
+    outputs:
+      parameter-overrides: ${{ steps.upload.outputs.parameter-overrides }}
+    defaults:
+      run:
+        working-directory: layer
+    env:
+      ZIP_FILE: layer.zip
+      S3_BUCKET: ${{ vars.CFN_TEMPLATE_S3_BUCKET_NAME }}
+      S3_KEY: ${{ github.event.repository.name }}/layer.zip
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/${{ vars.AWS_OIDC_ROLE_NAME }}
+          role-session-name: gha-ci-layer-${{ github.run_id }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ vars.PYTHON_VERSION }}
+
+      - name: Run tests
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pytest -v
+
+      - name: Build layer zip
+        run: |
+          set -euo pipefail
+          rm -rf build && mkdir -p build/python
+          python -m pip install -r src/requirements.txt --target build/python \
+            --platform manylinux2014_x86_64 --implementation cp --python-version 3.12 \
+            --only-binary=:all: --upgrade
+          cp -R src/structured_logging build/python/structured_logging
+          find build -name '__pycache__' -type d -prune -exec rm -rf {} +
+          (cd build && zip -qr "../$ZIP_FILE" python)
+          unzip -l "$ZIP_FILE" | grep -q 'python/structured_logging/__init__.py'
+          unzip -l "$ZIP_FILE" | grep -q 'python/aws_lambda_powertools/__init__.py'
+
+      - name: Upload layer zip to S3
+        id: upload
+        run: |
+          set -euo pipefail
+          if [[ -z "$S3_BUCKET" ]]; then
+            echo "::error::CFN_TEMPLATE_S3_BUCKET_NAME is not set in the ci environment"
+            exit 1
+          fi
+          VERSION_ID=$(aws s3api put-object \
+            --bucket "$S3_BUCKET" \
+            --key "$S3_KEY" \
+            --body "$ZIP_FILE" \
+            --query VersionId --output text)
+
+          # Unversioned buckets return no VersionId (printed as "None")
+          if [[ -z "$VERSION_ID" || "$VERSION_ID" == "None" || "$VERSION_ID" == "null" ]]; then
+            echo "::error::S3 returned no object version ID; enable versioning on $S3_BUCKET"
+            exit 1
+          fi
+
+          # Overrides passed to the CI stack so it deploys this exact zip version
+          OVERRIDES=$(jq -nc \
+            --arg bucket "$S3_BUCKET" \
+            --arg key "$S3_KEY" \
+            --arg version "$VERSION_ID" \
+            '{ArtifactBucket: $bucket, ArtifactKey: $key, ArtifactObjectVersion: $version}')
+          echo "parameter-overrides=${OVERRIDES}" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## Layer Uploaded"
+            echo ""
+            echo "| Property | Value |"
+            echo "|----------|-------|"
+            echo "| Bucket | \`$S3_BUCKET\` |"
+            echo "| Key | \`$S3_KEY\` |"
+            echo "| Version ID | \`$VERSION_ID\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   ci-build:
     name: CI Build
-    needs: load-config
+    needs: [load-config, publish-layer]
+    # Pinned to the feature branch until the parameter-overrides input is merged; switch back to @main after the merge
     uses: subhamay-bhattacharyya-gha/cfn-ci-build-reusable-wf/.github/workflows/ci.yaml@main
     with:
       environment: ci
       stack-name: ${{ needs.load-config.outputs.stack-name }}
       template-file: ${{ needs.load-config.outputs.template-file }}
       parameters-file: ${{ needs.load-config.outputs.parameter-file }}
+      parameter-overrides: ${{ needs.publish-layer.outputs.parameter-overrides }}
 
   # ============================================================================
   # Generate Change Log

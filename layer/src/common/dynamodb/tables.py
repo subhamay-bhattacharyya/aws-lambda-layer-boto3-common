@@ -1,4 +1,4 @@
-"""Single-item and query operations on DynamoDB tables."""
+"""Single-item, query and scan operations on DynamoDB tables."""
 
 from typing import Any
 
@@ -17,6 +17,11 @@ def get_item(table_name: str, key: dict[str, Any]) -> dict[str, Any] | None:
 def put_item(table_name: str, item: dict[str, Any]) -> None:
     """Writes the item, replacing any existing item with the same key."""
     _table(table_name).put_item(Item=item)
+
+
+def delete_item(table_name: str, key: dict[str, Any]) -> None:
+    """Deletes the item with the key. Deleting a missing item is not an error."""
+    _table(table_name).delete_item(Key=key)
 
 
 def update_item(
@@ -49,4 +54,13 @@ def query(table_name: str, key_condition: Any, **kwargs) -> list[dict[str, Any]]
     Pass ExclusiveStartKey from the response's LastEvaluatedKey to fetch more pages.
     """
     response = _table(table_name).query(KeyConditionExpression=key_condition, **kwargs)
+    return response.get("Items", [])
+
+
+def scan(table_name: str, **kwargs) -> list[dict[str, Any]]:
+    """Returns the first page of a table scan. Scans read every item, so prefer query when possible.
+
+    Pass ExclusiveStartKey from the response's LastEvaluatedKey to fetch more pages.
+    """
+    response = _table(table_name).scan(**kwargs)
     return response.get("Items", [])

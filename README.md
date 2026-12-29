@@ -64,7 +64,8 @@ A layer version is immutable. CloudFormation creates a new version only when `Ar
 | Parameter | Type | Default | Description |
 | ----------- | ------ | --------- | ------------- |
 | `ArtifactBucket` | String | `subhamay-cfn-templates-bucket-269235677084-us-east-1` | S3 bucket that holds the layer zip |
-| `ArtifactKey` | String | `aws-lambda-layer-boto3-common/layer.zip` | S3 key of the layer zip. Deploys set this to `aws-lambda-layer-boto3-common/layer-<run_id>.zip` (see [Deployment](#deployment)) |
+| `ArtifactKey` | String | `aws-lambda-layer-boto3-common/layer.zip` | S3 key of the layer zip. Both build and deploy use this key; each build's version is chosen with `ArtifactObjectVersion` (see [Deployment](#deployment)) |
+| `ArtifactObjectVersion` | String | `""` | S3 version ID of the layer zip, printed by the Build Layer run. Requires versioning on `ArtifactBucket`; empty uses the current object |
 | `LayerName` | String | `boto3-common-py312` | Base name of the layer |
 | `Environment` | String | `devl` | One of `devl`, `stag`, `prod`; appended to the layer name and SSM parameter description |
 | `NestedStacksS3BucketName` | String | `subhamay-cfn-templates-bucket-270453428528-us-east-1` | Bucket that holds the nested SSM parameter template at `cfn-nested-aws-ssm-parameter/template.yaml` |
@@ -88,9 +89,11 @@ The nested template builds names as `/<ProjectName>/<SSMParamName>`, and both se
 2. Validates the bucket name, the S3 key and the KMS key format.
 3. Installs `boto3` and `botocore` for `manylinux2014_x86_64`, Python 3.12, into `build/python`.
 4. Copies `layer/src/common` into `build/python/common`, removes `__pycache__`, and zips the result as `layer.zip` (a local file name only).
-5. Uploads the zip to `s3://<CFN_TEMPLATE_S3_BUCKET_NAME>/<repository name>/layer-<run_id>.zip`, using KMS encryption when `S3_KMS_KEY_ALIAS` is set. The `<run_id>` is the run's ID, the number at the end of the run's URL.
+5. Uploads the zip with `aws s3api put-object` to `s3://<CFN_TEMPLATE_S3_BUCKET_NAME>/<repository name>/layer.zip`, using KMS encryption when `S3_KMS_KEY_ALIAS` is set. The upload returns the object's S3 version ID.
+6. Fails if S3 returns no version ID, which happens when the bucket does not have versioning enabled.
+7. Writes the version ID to the run's job summary and to the job output `layer-object-version`.
 
-The only workflow input is `environment`. The run ID in the key is what the deploy workflow uses to find the zip, so note it from the run's URL.
+The only workflow input is `environment`. Copy the version ID from the run's summary (the "Layer Uploaded" table) and pass it to the deploy workflow.
 
 ### Repository Settings
 
@@ -107,11 +110,11 @@ The only workflow input is `environment`. The run ID in the key is what the depl
 
 1. Make sure the nested SSM parameter template exists at `cfn-nested-aws-ssm-parameter/template.yaml` in the `NestedStacksS3BucketName` bucket. The template loads it from there.
 
-2. Run the **Build Boto3 Layer** workflow for the target environment. Note its run ID, the number at the end of the run's URL. The zip is uploaded to `ArtifactBucket/aws-lambda-layer-boto3-common/layer-<run_id>.zip`.
+2. Run the **Build Boto3 Layer** workflow for the target environment. The zip is uploaded to `ArtifactBucket/aws-lambda-layer-boto3-common/layer.zip`. Copy the **Version ID** from the run's "Layer Uploaded" summary.
 
-3. Deploy the stack with the **Deploy Stack** workflow (`deploy.yaml`). Choose the environment and enter the build's run ID as `layer-run-id`. The workflow passes `ArtifactKey=aws-lambda-layer-boto3-common/layer-<run_id>.zip` to the stack as a parameter override, so each build creates a new layer version.
+3. Deploy the stack with the **Deploy Stack** workflow (`deploy.yaml`). Choose the environment and enter the version ID as `layer-object-version`. The workflow passes `ArtifactKey=aws-lambda-layer-boto3-common/layer.zip` and `ArtifactObjectVersion=<version ID>` to the stack as parameter overrides. A new version ID creates a new layer version.
 
-   To deploy from the command line instead, set `ArtifactKey` to the same value:
+   To deploy from the command line instead, set both parameters:
 
    ```bash
    aws cloudformation deploy \
@@ -119,7 +122,8 @@ The only workflow input is `environment`. The run ID in the key is what the depl
      --stack-name aws-lambda-layer-boto3-common-stack \
      --parameter-overrides \
        Environment=devl \
-       ArtifactKey=aws-lambda-layer-boto3-common/layer-<run_id>.zip \
+       ArtifactKey=aws-lambda-layer-boto3-common/layer.zip \
+       ArtifactObjectVersion=<version_id> \
      --region us-east-1
    ```
 
