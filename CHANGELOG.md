@@ -2,6 +2,11 @@
 
 ### 🚀 Features
 
+- Add common module to build process and verify inclusion in zip file
+## [Rel-004-20261229030515] - 2026-12-29
+
+### 🚀 Features
+
 - Add SSM Parameter Store helpers and structured logging
 - Update build workflow to use S3 versioning and modify README for new parameters
 - Implement S3 versioning for layer uploads and handle version ID errors
@@ -13,6 +18,10 @@
 - Update CI workflow description and S3 key for layer zip
 - Update S3_KEY to use event repository name in CI workflow
 - Update CI workflow to use main branch for reusable workflow
+
+### 📚 Documentation
+
+- Update CHANGELOG.md [skip ci]
 ## [Rel-003-20261228191536] - 2026-12-28
 
 ### 🐛 Bug Fixes
